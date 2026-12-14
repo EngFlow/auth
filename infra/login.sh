@@ -56,7 +56,7 @@ fi
 
 # Download ef to authenticate. It has superseded engflow_auth, and we want to
 # use its OIDC functionality.
-readonly EF_VERSION=v0.4.0
+readonly EF_VERSION=v0.5.0
 readonly TOOLS_DIR="$(pwd)/_tools"
 if [[ $OS == windows ]]; then
   readonly EXE=.exe
