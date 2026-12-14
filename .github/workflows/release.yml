@@ -28,12 +28,12 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 env:
   # Recommended here: https://github.com/bazelbuild/bazelisk/issues/88#issuecomment-625178467
   BAZELISK_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  CLUSTER_HOST: opal.cluster.engflow.com
-  CRED_HELPER_TOKEN: ${{ secrets.OPAL_CRED_HELPER_TOKEN }}
+  CLUSTER_HOST: regolith.cluster.engflow.com
   DRY_RUN: ${{ inputs.dry_run }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   RELEASE_VERSION: ${{ inputs.version }}
@@ -69,10 +69,6 @@ jobs:
             arch: "x64"
             runner: "windows-2022"
 
-    env:
-      ARCH: ${{ matrix.arch }}
-      OS: ${{ matrix.os }}
-
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -84,6 +80,8 @@ jobs:
         if: success()
         run: infra/release-build.sh
         shell: bash
+        env:
+          OS: ${{ matrix.os }}
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: success()
@@ -93,10 +91,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-
-      - name: Log out
-        run: infra/logout.sh
-        shell: bash
 
   create-release:
     runs-on: ubuntu-latest

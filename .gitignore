@@ -5,3 +5,5 @@ bazel-*
 # to VSCode extension behavior). Ignore changes until we can better understand
 # and fix/mitigate this behavior.
 MODULE.bazel.lock
+
+.ef.toml

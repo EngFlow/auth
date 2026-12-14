@@ -53,18 +53,18 @@ build:engflow_common --grpc_keepalive_time=30s
 build:engflow_common --remote_cache_compression=true
 build:engflow_common --remote_download_minimal
 
-build:engflow_bes --bes_backend=grpcs://opal.cluster.engflow.com
-build:engflow_bes --bes_results_url=https://opal.cluster.engflow.com/invocations/auth/
+build:engflow_bes --bes_backend=grpcs://regolith.cluster.engflow.com
+build:engflow_bes --bes_results_url=https://regolith.cluster.engflow.com/invocations/auth/
 build:engflow_bes --bes_instance_name=auth
 build:engflow_bes --bes_lifecycle_events
 
 build:engflow_cache --config=engflow_common
 build:engflow_cache --config=engflow_bes
-build:engflow_cache --remote_cache=grpcs://opal.cluster.engflow.com
+build:engflow_cache --remote_cache=grpcs://regolith.cluster.engflow.com
 build:engflow_cache --remote_instance_name=auth
 
 build:engflow --config=engflow_cache
-build:engflow --remote_executor=grpcs://opal.cluster.engflow.com
+build:engflow --remote_executor=grpcs://regolith.cluster.engflow.com
 
 # To authenticate with the clusters above, either add flags to this
 # .bazelrc.user file or to your $HOME/.bazelrc. These files may contain
