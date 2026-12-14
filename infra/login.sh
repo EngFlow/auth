@@ -52,6 +52,9 @@ if [[ -z "${OS:-}" ]]; then
     echo >&2 "OS not set, and 'uname' returned unknown value $(uname)"
     exit 1
   esac
+elif [[ "$OS" == Windows_NT ]]; then
+  # Windows sets OS=Windows_NT in the system environment.
+  export OS=windows
 fi
 
 # Download ef to authenticate. It has superseded engflow_auth, and we want to
