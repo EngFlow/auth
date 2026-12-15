@@ -16,36 +16,31 @@
 
 # login.sh configures the build environment to authenticate with a
 # remote execution service. It should be run in CI before any bazel command.
-# logout.sh should be run afterward to remove stored credentials.
 
 set -o nounset -o pipefail -o errexit
 [[ "${SCRIPT_DEBUG:-"off"}" == "on" ]] && set -o xtrace
 
+if [[ -z "${CLUSTER_HOST:-}" ]]; then
+  echo "CLUSTER_HOST not set"
+  exit 1
+fi
 if [[ -z "${ARCH:-}" ]]; then
   case "$(uname -m)" in
   aarch64|arm64)
     export ARCH=arm64
     ;;
   x86_64)
-    export ARCH=x64
+    export ARCH=amd64
     ;;
   *)
     echo >&2 "ARCH not set, and 'uname -m' returned unknown value $(uname -m)"
     exit 1
   esac
 fi
-if [[ -z "${CLUSTER_HOST:-}" ]]; then
-  echo "CLUSTER_HOST not set"
-  exit 1
-fi
-if [[ -z "${CRED_HELPER_TOKEN:-}" ]]; then
-  echo "CRED_HELPER_TOKEN not set"
-  exit 1
-fi
 if [[ -z "${OS:-}" ]]; then
   case "$(uname)" in
   Darwin)
-    export OS=macos
+    export OS=darwin
     ;;
   Linux)
     export OS=linux
@@ -57,34 +52,43 @@ if [[ -z "${OS:-}" ]]; then
     echo >&2 "OS not set, and 'uname' returned unknown value $(uname)"
     exit 1
   esac
+elif [[ "$OS" == Windows_NT ]]; then
+  # Windows sets OS=Windows_NT in the system environment.
+  export OS=windows
 fi
 
-# Download a recent version of engflow_auth to a local directory,
-# then use it to import the credential.
-readonly ENGFLOW_AUTH_VERSION=v0.0.8
-readonly TOOLS_DIR=$(pwd)/_tools
-readonly ENGFLOW_AUTH_URL="https://github.com/EngFlow/auth/releases/download/${ENGFLOW_AUTH_VERSION}/engflow_auth_${OS}_${ARCH}"
-if [[ "${OS}" == "windows" ]]; then
-  # On Windows, ensure engflow_auth has an .exe extension. Use an absolute
+# Download ef to authenticate. It has superseded engflow_auth, and we want to
+# use its OIDC functionality.
+readonly EF_VERSION=v0.5.0
+readonly TOOLS_DIR="$(pwd)/_tools"
+if [[ $OS == windows ]]; then
+  readonly EXE=.exe
+  # On Windows, ensure ef has an .exe extension. Use an absolute
   # Windows path with forward slashes (C:/a/b), NOT a cygwin path (/c/a/b),
   # and NOT backslashes (C:\a\b). Bazel only accepts the first form.
-  readonly ENGFLOW_AUTH_PATH="$(cygpath --mixed "${TOOLS_DIR}/engflow_auth.exe")"
+  readonly EF_PATH="$(cygpath --mixed "${TOOLS_DIR}/ef.exe")"
 else
-  readonly ENGFLOW_AUTH_PATH="${TOOLS_DIR}/engflow_auth"
+  readonly EXE=
+  readonly EF_PATH="$TOOLS_DIR/ef"
 fi
+readonly EF_URL="https://storage.googleapis.com/engflow-release-public/ef/$EF_VERSION/$OS-$ARCH/ef$EXE"
 mkdir -p "${TOOLS_DIR}"
-HTTP_STATUS=$(curl --location --write-out "%{http_code}" --output "${ENGFLOW_AUTH_PATH}" "${ENGFLOW_AUTH_URL}")
+HTTP_STATUS=$(curl --location --write-out "%{http_code}" --output "${EF_PATH}" "${EF_URL}")
 if [[ "${HTTP_STATUS}" != 200 ]]; then
   echo "curl failed with status ${HTTP_STATUS}:" >&2
-  cat "${ENGFLOW_AUTH_PATH}" >&2
+  cat "${EF_PATH}" >&2
   exit 1
 fi
-chmod +x "${ENGFLOW_AUTH_PATH}"
+chmod +x "${EF_PATH}"
 
-# Import the credential.
-"${ENGFLOW_AUTH_PATH}" import -store=file <<<"${CRED_HELPER_TOKEN}"
+# Configure ef to authenticate with oidc.
+cat >.ef.toml <<EOF
+[default]
+server = "grpcs://$CLUSTER_HOST"
+oidc_provider = "github"
+EOF
 
-# Configure Bazel to use the credential.
+# Configure Bazel to use ef as a credential helper.
 cat >.bazelrc.user <<EOF
-common --credential_helper=${CLUSTER_HOST}=${ENGFLOW_AUTH_PATH}
+common --credential_helper=${CLUSTER_HOST}=${EF_PATH}
 EOF
